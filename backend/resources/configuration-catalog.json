@@ -605,7 +605,7 @@
     "domain": "recordings",
     "group": "Settings",
     "item": "audio",
-    "description": "Upload and preview synthetic WAV clips used for prompts, hold music and soundboards.",
+    "description": "Manage spoken voice recordings and voice profile metadata used for telephony scripts.",
     "fields": [
       {
         "key": "asset_ref",
@@ -615,21 +615,121 @@
       },
       {
         "key": "purpose",
-        "label": "Category",
+        "label": "Recording category",
         "options": [
           "Greeting",
-          "Hold music",
-          "Prompt",
-          "Soundboard",
-          "General",
-          "Music on Hold",
-          "IVR Prompt",
-          "Post-call Survey",
-          "Safe-harbor (TCPA)",
-          "Voicemail Drop",
+          "Hold Announcement",
+          "Queue Announcement",
+          "Callback Message",
+          "Voicemail",
           "AMD Voicemail",
-          "Announcement"
+          "Busy Line",
+          "No Answer",
+          "Call Transfer",
+          "After Hours",
+          "IVR Prompt",
+          "Closing Message",
+          "Custom Script",
+          "General"
         ]
+      },
+      {
+        "key": "voice_profile",
+        "label": "Voice profile",
+        "max": 100
+      },
+      {
+        "key": "voice_type",
+        "label": "Voice type",
+        "options": [
+          "American Female",
+          "American Male",
+          "British Female",
+          "British Male",
+          "Neutral English Female",
+          "Neutral English Male",
+          "Multilingual",
+          "Custom recorded voice",
+          "Licensed synthetic voice"
+        ]
+      },
+      {
+        "key": "gender",
+        "label": "Gender or voice presentation",
+        "options": ["Female", "Male", "Neutral", "Custom"]
+      },
+      {
+        "key": "language",
+        "label": "Language",
+        "max": 64,
+        "initial": "English"
+      },
+      {
+        "key": "accent",
+        "label": "Accent",
+        "max": 64,
+        "optional": true
+      },
+      {
+        "key": "provider",
+        "label": "Voice provider",
+        "max": 64,
+        "optional": true
+      },
+      {
+        "key": "provider_model",
+        "label": "Provider model",
+        "max": 100,
+        "optional": true
+      },
+      {
+        "key": "script_id",
+        "label": "Associated script",
+        "type": "integer",
+        "optional": true,
+        "min": 1
+      },
+      {
+        "key": "script_version",
+        "label": "Script version",
+        "type": "integer",
+        "optional": true,
+        "min": 1
+      },
+      {
+        "key": "script_content_checksum",
+        "label": "Script content checksum",
+        "max": 64,
+        "optional": true
+      },
+      {
+        "key": "recording_status",
+        "label": "Recording synchronization",
+        "options": ["Missing", "Current", "Outdated"],
+        "optional": true,
+        "initial": "Missing"
+      },
+      {
+        "key": "campaign_ids",
+        "label": "Campaign assignments",
+        "type": "list",
+        "optional": true,
+        "max": 30,
+        "items": {"type": "integer", "min": 1}
+      },
+      {
+        "key": "status",
+        "label": "Status",
+        "options": ["Active", "Inactive"],
+        "initial": "Active"
+      },
+      {
+        "key": "default_voice",
+        "label": "Default voice",
+        "options": ["Yes", "No"],
+        "optional": true,
+        "control": "switch",
+        "initial": "No"
       },
       {
         "key": "notes",
@@ -640,12 +740,30 @@
       }
     ],
     "sections": {
-      "Clip": [
+      "Recording": [
         "name",
         "purpose",
+        "language",
         "audio",
         "notes",
         "asset_ref"
+      ],
+      "Voice profile": [
+        "voice_profile",
+        "voice_type",
+        "gender",
+        "accent",
+        "provider",
+        "provider_model"
+      ],
+      "Script link": [
+        "script_id",
+        "script_version",
+        "script_content_checksum",
+        "recording_status",
+        "campaign_ids",
+        "status",
+        "default_voice"
       ]
     }
   },
@@ -654,7 +772,7 @@
     "domain": "agents",
     "group": "Settings",
     "item": "soundboard",
-    "description": "Organize local audio clips into groups and select which campaigns can use the board in rehearsal.",
+    "description": "Configure non-verbal sounds and music for telephony events and playback destinations.",
     "fields": [
       {
         "key": "description",
@@ -680,6 +798,99 @@
         ]
       },
       {
+        "key": "sound_category",
+        "label": "Sound category",
+        "options": [
+          "Music on Hold",
+          "Standard ringback",
+          "Incoming ringtone",
+          "Outgoing ringing",
+          "Busy tone",
+          "Congestion tone",
+          "Call waiting tone",
+          "Call connected",
+          "Call disconnected",
+          "Transfer completed",
+          "Transfer failed",
+          "Agent notification",
+          "Incoming call alert",
+          "Voicemail beep",
+          "System notification"
+        ]
+      },
+      {
+        "key": "call_event",
+        "label": "Associated call event",
+        "options": [
+          "hold", "unhold", "inbound_received", "outbound_ringing", "agent_ringing",
+          "call_connected", "queue_waiting", "busy", "no_answer", "number_unavailable",
+          "transfer_initiated", "transfer_completed", "transfer_failed", "callback_requested",
+          "callback_confirmed", "voicemail_detected", "after_hours", "hangup"
+        ]
+      },
+      {
+        "key": "playback_destination",
+        "label": "Playback destination",
+        "options": ["Customer", "Agent", "Local softphone", "Conference participant", "Held party"]
+      },
+      {
+        "key": "playback_mode",
+        "label": "Playback mode",
+        "options": ["Once", "Loop", "Repeat"]
+      },
+      {
+        "key": "loop_enabled",
+        "label": "Loop enabled",
+        "options": ["Yes", "No"],
+        "optional": true,
+        "control": "switch",
+        "initial": "No"
+      },
+      {
+        "key": "repeat_interval",
+        "label": "Repeat interval (seconds)",
+        "type": "integer",
+        "optional": true,
+        "min": 1,
+        "max": 3600
+      },
+      {
+        "key": "volume",
+        "label": "Volume (%)",
+        "type": "integer",
+        "min": 1,
+        "max": 100,
+        "initial": "100"
+      },
+      {
+        "key": "priority",
+        "label": "Priority",
+        "type": "integer",
+        "min": 1,
+        "max": 100,
+        "initial": "50"
+      },
+      {
+        "key": "scope",
+        "label": "Scope",
+        "options": ["Organization", "Campaign"],
+        "initial": "Organization"
+      },
+      {
+        "key": "status",
+        "label": "Status",
+        "options": ["Active", "Inactive"],
+        "initial": "Active"
+      },
+      {
+        "key": "default_sound",
+        "label": "Default sound",
+        "options": ["Yes", "No"],
+        "optional": true,
+        "control": "switch",
+        "initial": "No"
+      },
+      {
         "key": "campaign_ids",
         "label": "Available to campaigns",
         "type": "list",
@@ -693,14 +904,27 @@
       }
     ],
     "sections": {
-      "Groups & clips": [
+      "Soundboard": [
         "name",
         "description",
-        "layout",
-        "columns"
+        "sound_category",
+        "columns",
+        "layout"
       ],
-      "Who gets it": [
-        "campaign_ids"
+      "Telephony behavior": [
+        "call_event",
+        "playback_destination",
+        "playback_mode",
+        "loop_enabled",
+        "repeat_interval",
+        "volume",
+        "priority"
+      ],
+      "Activation": [
+        "scope",
+        "campaign_ids",
+        "status",
+        "default_sound"
       ]
     }
   },
@@ -856,8 +1080,85 @@
     "domain": "campaigns",
     "group": "Settings",
     "item": "script",
-    "description": "Write and review the wording for a simulated agent conversation.",
+    "description": "Manage reusable telephony scripts and automated or agent-facing conversation wording.",
     "fields": [
+      {
+        "key": "category",
+        "label": "Category",
+        "options": [
+          "Welcome Greeting", "Call Connecting", "Ringing Announcement", "Hold Announcement",
+          "Queue Announcement", "Callback Message", "Callback Confirmation", "Voicemail",
+          "Answering Machine / AMD", "Busy Line", "No Answer", "Number Unavailable",
+          "Invalid Number", "Call Connection Failed", "Call Transfer", "Transfer Failed",
+          "After Business Hours", "IVR Prompt", "Recording Notification", "Do Not Call Confirmation",
+          "Agent Conversation Script", "Closing Message", "Custom Script"
+        ]
+      },
+      {
+        "key": "language",
+        "label": "Language",
+        "max": 64,
+        "initial": "English"
+      },
+      {
+        "key": "call_event",
+        "label": "Associated call event",
+        "options": [
+          "welcome", "call_connecting", "ringing", "hold", "queue_waiting", "callback_requested",
+          "callback_confirmed", "voicemail", "amd", "busy", "no_answer", "number_unavailable",
+          "invalid_number", "call_failed", "transfer", "transfer_failed", "after_hours", "ivr",
+          "recording_notification", "dnc_confirmation", "agent_conversation", "closing", "custom"
+        ]
+      },
+      {
+        "key": "voice_recording_id",
+        "label": "Associated voice recording",
+        "type": "integer",
+        "optional": true,
+        "min": 1
+      },
+      {
+        "key": "voice_profile_id",
+        "label": "Assigned voice profile",
+        "type": "integer",
+        "optional": true,
+        "min": 1
+      },
+      {
+        "key": "scope",
+        "label": "Scope",
+        "options": ["Organization", "Campaign"],
+        "initial": "Organization"
+      },
+      {
+        "key": "campaign_ids",
+        "label": "Assigned campaigns",
+        "type": "list",
+        "optional": true,
+        "max": 30,
+        "items": {"type": "integer", "min": 1}
+      },
+      {
+        "key": "status",
+        "label": "Status",
+        "options": ["Active", "Inactive"],
+        "initial": "Active"
+      },
+      {
+        "key": "default_script",
+        "label": "Default for event and scope",
+        "options": ["Yes", "No"],
+        "optional": true,
+        "control": "switch",
+        "initial": "No"
+      },
+      {
+        "key": "recording_status",
+        "label": "Recording status",
+        "options": ["Missing", "Current", "Outdated"],
+        "optional": true,
+        "initial": "Missing"
+      },
       {
         "key": "wording",
         "label": "Script wording",
@@ -880,8 +1181,22 @@
     "sections": {
       "Script": [
         "name",
-        "offered",
+        "category",
+        "language",
         "wording"
+      ],
+      "Telephony event": [
+        "call_event",
+        "voice_recording_id",
+        "voice_profile_id",
+        "recording_status"
+      ],
+      "Activation": [
+        "scope",
+        "campaign_ids",
+        "status",
+        "default_script",
+        "offered"
       ]
     }
   },
@@ -1418,10 +1733,53 @@
         "max": 86400
       },
       {
+        "key": "default_voice_profile",
+        "label": "Default voice profile",
+        "type": "integer",
+        "optional": true,
+        "min": 1
+      },
+      {
+        "key": "default_welcome_script",
+        "label": "Default welcome script",
+        "type": "integer",
+        "optional": true,
+        "min": 1
+      },
+      {
+        "key": "default_hold_script",
+        "label": "Default hold announcement",
+        "type": "integer",
+        "optional": true,
+        "min": 1
+      },
+      {
         "key": "hold_music",
         "label": "Default music on hold",
-        "max": 80,
-        "optional": true
+        "type": "integer",
+        "optional": true,
+        "min": 1
+      },
+      {
+        "key": "default_ringing_tone",
+        "label": "Default ringing tone",
+        "type": "integer",
+        "optional": true,
+        "min": 1
+      },
+      {
+        "key": "default_transfer_script",
+        "label": "Default transfer announcement",
+        "type": "integer",
+        "optional": true,
+        "min": 1
+      },
+      {
+        "key": "default_callback_script",
+        "label": "Default callback message",
+        "type": "integer",
+        "optional": true,
+        "min": 1
       },
       {
         "key": "cross_node_agent",
@@ -1504,6 +1862,12 @@
         "remote_timeout"
       ],
       "Audio": [
+        "default_voice_profile",
+        "default_welcome_script",
+        "default_hold_script",
+        "default_ringing_tone",
+        "default_transfer_script",
+        "default_callback_script",
         "tone_method",
         "outbound_tone",
         "transfer_tone",

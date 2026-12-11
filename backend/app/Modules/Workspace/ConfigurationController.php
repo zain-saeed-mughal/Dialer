@@ -122,6 +122,9 @@ final class ConfigurationController
                     if (in_array($kind, TelephonyPlan::KINDS, true)) {
                         TelephonyPlan::validateProfile($organization, $kind, $request->validated('fields'), $record);
                     }
+                    if (in_array($kind, ['agent-scripts', 'audio-library', 'soundboards'], true)) {
+                        $fields = MediaConfiguration::validateAndActivate($organization, $kind, $fields, $record);
+                    }
                     $row->fill(['name'=>$request->validated('name'),'fields'=>$fields])->save();
                     if ($kind === 'conferences') return $this->conferenceAccess->save($row, $request->validated('access', []));
                     if ($kind === 'audio-library' && $request->validated('audio') !== null) {

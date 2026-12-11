@@ -26,6 +26,35 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "UTC instant; supply both bounds. From inclusive, to exclusive.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "description": "UTC instant; supply both bounds. From inclusive, to exclusive.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "campaign",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
           }
         ],
         "responses": {
@@ -164,6 +193,57 @@
                                 "null"
                               ],
                               "minimum": 0
+                            },
+                            "inbound_today": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 0,
+                              "description": "Observed inbound calls started today in the organization timezone; null without calls.read."
+                            },
+                            "outbound_today": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 0,
+                              "description": "Observed outbound calls started today in the organization timezone; null without calls.read."
+                            },
+                            "range_calls": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 0
+                            },
+                            "range_inbound": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 0
+                            },
+                            "range_outbound": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 0
+                            },
+                            "range_answered": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 0
+                            },
+                            "range_talk_seconds": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 0
                             }
                           },
                           "required": [
@@ -180,7 +260,14 @@
                             "average_talk_seconds",
                             "published_campaigns",
                             "inbound_observations",
-                            "outbound_simulations"
+                            "outbound_simulations",
+                            "inbound_today",
+                            "outbound_today",
+                            "range_calls",
+                            "range_inbound",
+                            "range_outbound",
+                            "range_answered",
+                            "range_talk_seconds"
                           ],
                           "additionalProperties": false
                         },

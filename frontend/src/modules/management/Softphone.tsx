@@ -409,9 +409,18 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
     if (!liveRef.current) { setHeld(next); return }
     setRequestingAction(true); setError('')
     const accepted = await browser.hold(next)
+    if (accepted) {
+      setHeld(next)
+      try {
+        await apiRequest('/api/v1/organizations/' + org + '/softphone/' + (next ? 'hold' : 'unhold'), {
+          method: 'POST',
+          body: '{}',
+        })
+      } catch (error) {
+        setError(error instanceof Error ? error.message : 'The provider could not record the hold state.')
+      }
+    } else setError('The call server did not accept the ' + (next ? 'hold' : 'resume') + ' request.')
     setRequestingAction(false)
-    if (accepted) setHeld(next)
-    else setError('The call server did not accept the ' + (next ? 'hold' : 'resume') + ' request.')
   }
   async function toggleRecording() {
     const action = recording === 'paused' ? 'resume' : 'pause'

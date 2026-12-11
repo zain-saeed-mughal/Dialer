@@ -19,6 +19,7 @@ final class SoftphoneControlRequest extends ApiRequest
             'softphone.warm.start' => ['extension' => ['required', 'string', 'regex:/^[0-9]{2,8}$/D']],
             'softphone.queue-transfer' => ['queue' => ['required', 'string', 'regex:/^org[0-9]{1,9}support$/D']],
             'softphone.recording' => ['action' => ['required', 'string', 'in:pause,resume']],
+            'softphone.hold', 'softphone.unhold' => [],
             default => [],
         };
     }

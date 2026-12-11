@@ -491,3 +491,53 @@ Use separate PowerShell terminals in `backend` and `frontend`. Start Laravel wit
 [Workspace](http://127.0.0.1:5173/) · [Sign in](http://127.0.0.1:5173/sign-in) · [Foundation console](http://127.0.0.1:5173/foundation) · [Liveness](http://127.0.0.1:8000/api/v1/health) · [Readiness](http://127.0.0.1:8000/api/v1/ready) · [OpenAPI](http://127.0.0.1:8000/api/v1/openapi.json)
 
 Remaining external work includes real Redis, approved native inventory/licenses, jurisdiction and privacy decisions, protected media storage, externally authorized integration delivery, production monitoring/recovery targets and hosted review. Telephony and external delivery remain synthetic. The workspace has no prior Git commit baseline. Hosted CI, linked PRs, deployment and formal release approval are deferred. [Known issues](KNOWN_ISSUES.md) · [Implementation plan](IMPLEMENTATION_PLAN.md) · [Development log](DEVELOPMENT_LOG.md)
+
+## Local theme logos · 9 December 2026
+
+Applied the supplied light and dark Dialvora PNG artwork to the shared sidebar and sign-in brand component. The compact sidebar clips the wordmark to display the headset symbol. TypeScript and Vite build passed; local Chrome verified both theme assets, sign-in branding and collapsed navigation. Original image files are preserved.
+
+Sidebar follow-up: reduced expanded width to 208px and brand header height to 64px for the 160px logo; local Chrome confirmed matching dimensions in light and dark themes.
+
+## Dashboard call direction cards · 9 December 2026
+
+Added Inbound calls and Outbound calls cards for the organization-local day. Counts use observed call records, honor calls.read, exclude future starts, and remain scoped to the selected organization. Eight KPI cards use four columns on desktop and two on narrow layouts. Updated both OpenAPI documents. Validation: TypeScript/Vite build, four shared fixture checks, OpenAPI validation, focused isolated PostgreSQL integration test (20 assertions), and authenticated Chrome rendering passed. No development database migration required.
+
+
+## Dashboard campaign and date filters · 9 December 2026
+
+Added campaign selection and Today, Yesterday, week, 7/14-day, month and custom date presets. Call totals, inbound/outbound counts, answer rate and average talk time use a half-open selected date window in the viewer's timezone. Live call panels filter by campaign while the agent roster remains explicitly workspace-wide/current. Filter state resets campaign when switching organizations; query keys include filter values. Foreign campaign IDs are rejected. Unassigned historical records remain visible only under All campaigns. A nullable organization-constrained campaign link and provider replay validation preserve attribution only when supplied; native sources without campaign attribution remain unassigned. Migration was applied to the isolated test database first, then to development after identity/schema checks and a backup. Validation: focused filtering/provider tests (2 tests, 29 assertions), prior dashboard/monitoring regression, 33 frontend tests, 4 shared fixtures, OpenAPI validation, TypeScript/Vite, authenticated Chrome preset/custom-date interaction, both themes and mobile overflow checks passed. The local campaign list currently has no campaigns, so the browser displays All campaigns; nonzero campaign filtering was exercised in the isolated database.
+
+
+## Security UI refresh - 9 December 2026
+
+Redesigned the Security page with saved-policy overview, accessible restriction switch, trusted address manager, current connection card and setup guidance. Existing API, revision conflict handling, validation and self-lockout guard are preserved. TypeScript and Vite production build passed. Authenticated Chrome verified light/dark layouts, 390px mobile without horizontal overflow, invalid address feedback, add/remove, current-IP shortcut and blocked save when current IP is missing. Browser checks made no policy writes.
+
+
+Security UI follow-up: removed the network overview banner and separate IP access policy card at user request. Kept the restriction switch as a compact row inside Allowed addresses, preserving save and self-lockout behavior. TypeScript check passed.
+
+
+IP removal confirmation: Remove now opens the shared accessible modal showing the selected IP, Cancel and Remove IP actions, and a reminder that Save changes applies the edit. TypeScript passed; authenticated Chrome verified Cancel, Escape and confirmed removal without saving the policy.
+
+
+DV branding update: original user-supplied light/dark tiles embedded in self-contained SVG viewports, used by shared sidebar/sign-in branding. Favicon uses the original DV mark with a new cache-busting URL. Generated alternatives were rejected due to glow. TypeScript passed; Chrome verified both theme images load and favicon returns successfully.
+
+
+Sidebar brand follow-up: replaced boxed artwork with a transparent native DV monogram and adjacent Dial Vora wordmark. Collapsed navigation keeps the symbol only. TypeScript and authenticated Chrome theme checks passed.
+
+
+Exact DV asset follow-up: used the latest user-supplied PNG unchanged for the shared logo and favicon, retaining the Dial Vora wordmark. Source/destination hashes match; asset HTTP 200 and TypeScript check passed.
+
+
+Favicon correction: wrapped the unchanged supplied DV image in a square SVG viewport to preserve proportions at tab size, versioned the URL and replaced the old headset PNG fallback. Startup synchronizes the favicon link for existing development tabs. TypeScript passed and favicon HTTP response is 200.
+
+
+Brand alignment follow-up: aligned the supplied monogram's visible artwork with the wordmark using a 32px line box, a 2px optical correction, tighter spacing and balanced 22px text.
+
+
+Brand spacing follow-up: removed the 9px flex gap between the DV image and Dial Vora wordmark; retained source image padding and existing alignment.
+
+
+Wordmark color follow-up: changed Vora to white in dark mode as requested, retaining the light-theme color for readability. Verified the scoped CSS declaration.
+
+
+Wordmark theme colors: both Dial and Vora now use black (#000000) in light mode and white (#ffffff) in dark mode. The nested word inherits the same color; scoped CSS verified.

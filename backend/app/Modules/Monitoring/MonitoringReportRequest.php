@@ -10,6 +10,6 @@ final class MonitoringReportRequest extends ApiRequest
 {
     public function rules(): array
     {
-        return ['source' => ['sometimes', 'in:auto,workspace,service-desk,after-hours']];
+        return ['campaign' => ['sometimes','integer','min:1'], 'source' => ['sometimes', 'in:auto,workspace,service-desk,after-hours']];
     }
 }

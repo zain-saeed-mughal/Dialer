@@ -1895,6 +1895,38 @@
         }
       }
     },
+    "/api/v1/organizations/{organization}/softphone/hold": {
+      "parameters": [
+        {"name":"organization","in":"path","required":true,"schema":{"type":"integer","minimum":1}}
+      ],
+      "post": {
+        "operationId":"holdSoftphoneCall",
+        "summary":"Resolve and record hold state",
+        "tags":["Agents"],
+        "requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","additionalProperties":false}}}},
+        "responses":{
+          "200":{"description":"Success","headers":{"X-Request-ID":{"$ref":"#/components/headers/RequestId"}},"content":{"application/json":{"schema":{"type":"object","required":["data","meta"],"properties":{"data":{"type":"object","required":["held","resolution"],"properties":{"held":{"type":"boolean"},"resolution":{"type":"object","additionalProperties":true}}},"meta":{"$ref":"#/components/schemas/Meta"}}}}}},
+          "401":{"$ref":"#/components/responses/WorkspaceError401"},
+          "409":{"$ref":"#/components/responses/WorkspaceError409"}
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/unhold": {
+      "parameters": [
+        {"name":"organization","in":"path","required":true,"schema":{"type":"integer","minimum":1}}
+      ],
+      "post": {
+        "operationId":"unholdSoftphoneCall",
+        "summary":"Clear hold state",
+        "tags":["Agents"],
+        "requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","additionalProperties":false}}}},
+        "responses":{
+          "200":{"description":"Success","headers":{"X-Request-ID":{"$ref":"#/components/headers/RequestId"}},"content":{"application/json":{"schema":{"type":"object","required":["data","meta"],"properties":{"data":{"type":"object","required":["held","resolution"],"properties":{"held":{"type":"boolean"},"resolution":{"type":"object","additionalProperties":true}}},"meta":{"$ref":"#/components/schemas/Meta"}}}}}},
+          "401":{"$ref":"#/components/responses/WorkspaceError401"},
+          "409":{"$ref":"#/components/responses/WorkspaceError409"}
+        }
+      }
+    },
     "/api/v1/organizations/{organization}/softphone/caller-id": {
       "parameters": [
         {

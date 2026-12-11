@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import {
   AlertTriangle, ArrowDown, ArrowDownLeft, ArrowUp, ArrowUpRight, BarChart3, CheckCheck, Clock3, Headphones,
-  Megaphone, Phone, PhoneIncoming, PhoneOff, Users,
+  Megaphone, Phone, PhoneIncoming, PhoneOutgoing, PhoneOff, Users,
 } from 'lucide-react'
 import { apiRequest } from './workspace-api'
 import { loadLocalProbes } from './local-api'
@@ -13,13 +13,23 @@ import { EmptyState, ErrorState, PageHeader, Skeleton } from './ui'
 import { useMonitoringStream, type StreamState } from './modules/monitoring/useMonitoringStream'
 import type { LiveReport } from './modules/monitoring/ReportPanels'
 import './dashboard-live.css'
+import { DateFilter } from './DateFilter'
+import { todayChoice, windowUrl, presetNames, type DateChoice } from './date-range'
+import { readDirectory } from './modules/organizations/directory'
 
 export interface OrganizationOverview {
   organization: { id: number; name: string }
   retention_reviews_due: number | null
   observed_at: string
   metrics: {
+    range_calls: number | null
+    range_inbound: number | null
+    range_outbound: number | null
+    range_answered: number | null
+    range_talk_seconds: number | null
     calls_today: number | null
+    inbound_today: number | null
+    outbound_today: number | null
     calls_this_month: number | null
     average_talk_seconds: number | null
     agents: number | null
@@ -244,10 +254,19 @@ export function LiveDashboard() {
   const { orgId, directoryState, refreshOrganizations, session } = useWorkspace()
   const can = (p: string) => !!session?.permissions.includes(p)
   const canMonitor = !!orgId && can('monitoring.read')
+  const [selection, setSelection] = useState<{org: number | null; campaign: string}>({org: null, campaign: ''})
+  const campaign = selection.org === orgId ? selection.campaign : ''
+  const [date, setDate] = useState<DateChoice>(todayChoice)
+  const valid = date.preset !== 'custom' || Boolean(date.from && date.to && date.from <= date.to)
+  const rangeLabel = date.preset === 'custom' ? date.from + ' – ' + date.to : presetNames[date.preset]
+  const viewerZone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const base = '/api/v1/organizations/' + orgId
+  const overviewUrl = (valid ? windowUrl(base + '/overview', date) : base + '/overview') + (campaign ? '&campaign=' + encodeURIComponent(campaign) : '')
+  const campaigns = useQuery({queryKey: ['dashboard-campaigns', orgId], enabled: !!orgId && can('campaigns.read'),
+    queryFn: ({signal}) => readDirectory<{id: number; name: string}>(base + '/campaigns', signal)})
   const cache = useQueryClient()
-  const overviewKey = ['org', orgId, 'overview'] as const
-  const liveKey = ['dashboard-live', session?.id, orgId] as const
+  const overviewKey = ['org', orgId, 'overview', overviewUrl] as const
+  const liveKey = ['dashboard-live', session?.id, orgId, campaign] as const
   // Server push: the socket says something changed, then only the affected data is fetched again.
   const stream: StreamState = useMonitoringStream(() => {
     void cache.invalidateQueries({ queryKey: liveKey, exact: true })
@@ -256,15 +275,15 @@ export function LiveDashboard() {
   const socketLive = stream === 'live'
   const overview = useQuery({
     queryKey: overviewKey,
-    enabled: orgId !== null,
+    enabled: orgId !== null && valid,
     refetchInterval: canMonitor && !socketLive ? FALLBACK_MS : false,
-    queryFn: ({ signal }) => apiRequest<OrganizationOverview>(base + '/overview', { signal }),
+    queryFn: ({ signal }) => apiRequest<OrganizationOverview>(overviewUrl, { signal }),
   })
   const live = useQuery({
     queryKey: liveKey,
     enabled: canMonitor,
     refetchInterval: socketLive ? false : FALLBACK_MS,
-    queryFn: ({ signal }) => apiRequest<LiveReport>(base + '/monitoring/report?source=workspace', { signal }).then((r) => r.data),
+    queryFn: ({ signal }) => apiRequest<LiveReport>(base + '/monitoring/report?source=workspace' + (campaign ? '&campaign=' + campaign : ''), { signal }).then((r) => r.data),
   })
   const probes = useQuery({ queryKey: ['foundation', 'dashboard-probes'], queryFn: ({ signal }) => loadLocalProbes(signal), staleTime: 60000 })
 
@@ -278,14 +297,11 @@ export function LiveDashboard() {
   const online = r ? r.agents.filter(isOnline).length : null
   const ready = r ? r.agents.filter((a) => a.state === 'Ready').length : 0
   const onCall = r ? r.agents.filter((a) => a.state === 'On call').length : 0
-  const answerRate = r ? pct(r.answered, r.attempts) : null
+  const answerRate = o && o.metrics.range_answered !== null && o.metrics.range_calls !== null ? pct(o.metrics.range_answered, o.metrics.range_calls) : null
   const dropRate = r && r.abandoned !== null ? pct(r.abandoned, r.attempts) : null
   const monitoringNote = !canMonitor ? 'Monitoring access needed' : live.isError ? 'Snapshot unavailable' : 'Loading snapshot'
   const samples = r?.samples ?? []
 
-  const days = o?.call_history ?? []
-  const today = days.at(-1)?.count, yesterday = days.at(-2)?.count
-  const dayChange = today !== undefined && yesterday ? Math.round(((today - yesterday) / yesterday) * 100) : null
   const prevCh = samples.at(-2)?.channels, lastCh = samples.at(-1)?.channels
   const chDelta = prevCh !== undefined && lastCh !== undefined ? lastCh - prevCh : null
 
@@ -302,7 +318,19 @@ export function LiveDashboard() {
         {canMonitor && <Link className="dash-btn dash-btn-live" to="/admin/monitoring"><span className="rec-dot" aria-hidden="true" />Live monitoring</Link>}
       </PageHeader>
 
-      {directoryState === 'error' ? (
+      <div className="dashboard-filters" role="group" aria-label="Dashboard filters">
+        <label className="select-wrap"><span className="sr-only">Campaign</span>
+          <select aria-label="Campaign" value={campaign} disabled={!orgId || !can('campaigns.read') || campaigns.isPending}
+            onChange={e => setSelection({org:orgId,campaign:e.target.value})}>
+            <option value="">All campaigns</option>
+            {(campaigns.data ?? []).map(c => <option key={c.id} value={String(c.id)}>{c.name}</option>)}
+          </select>
+        </label>
+        <DateFilter value={date} onChange={setDate} options={['today','yesterday','this-week','last-week','this-month','1m','custom']} />
+      </div>
+      <p className="dashboard-filter-note">Call totals and answer rate: {rangeLabel} · {viewerZone}. Live calls follow the campaign; agents show the current workspace. Unassigned calls appear under All campaigns.</p>
+      {campaigns.isError && <ErrorState message="Campaigns could not be loaded." retry={() => void campaigns.refetch()} />}
+      {!valid ? <p role="alert">Choose a valid start and end date.</p> : directoryState === 'error' ? (
         <ErrorState message="Organization memberships could not be loaded." retry={() => void refreshOrganizations()} />
       ) : !orgId && directoryState === 'loading' ? (
         <Skeleton label="Loading memberships" />
@@ -318,18 +346,22 @@ export function LiveDashboard() {
             <StatCard icon={<Phone size={15} />} tone="blue" label="Active calls" value={active === null ? '—' : String(active)}
               delta={chDelta === null || chDelta === 0 ? undefined : { text: String(Math.abs(chDelta)), dir: chDelta < 0 ? 'down' : 'up', good: chDelta > 0 }}
               note={r ? `${count('Waiting')} waiting, ${count('Connected')} connected` : monitoringNote} />
-            <StatCard icon={<Headphones size={15} />} tone="sky" label="Agents online" value={online === null ? '—' : `${online} / ${r?.agents.length ?? 0}`}
+            <StatCard icon={<Headphones size={15} />} tone="sky" label="Agents online · workspace" value={online === null ? '—' : `${online} / ${r?.agents.length ?? 0}`}
               note={r ? `${ready} ready, ${onCall} on a call` : monitoringNote} />
-            <StatCard icon={<PhoneIncoming size={15} />} tone="yellow" label="Calls today" value={o.metrics.calls_today?.toLocaleString() ?? '—'}
-              delta={dayChange === null ? undefined : { text: Math.abs(dayChange) + '%', dir: dayChange < 0 ? 'down' : 'up', good: dayChange >= 0 }}
-              note={dayChange === null ? `${o.metrics.calls_this_month?.toLocaleString() ?? '—'} this month` : 'vs yesterday'} />
+            <StatCard icon={<PhoneIncoming size={15} />} tone="yellow" label={date.preset === 'today' ? 'Calls today' : 'Total calls'} value={o.metrics.range_calls?.toLocaleString() ?? '—'}
+
+              note={rangeLabel} />
+            <StatCard icon={<PhoneIncoming size={15} />} tone="sky" label="Inbound calls" value={o.metrics.range_inbound?.toLocaleString() ?? '—'}
+              note={rangeLabel} />
+            <StatCard icon={<PhoneOutgoing size={15} />} tone="violet" label="Outbound calls" value={o.metrics.range_outbound?.toLocaleString() ?? '—'}
+              note={rangeLabel} />
             <StatCard icon={<CheckCheck size={15} />} tone="green" label="Answer rate" value={fmtPct(answerRate)}
-              note={r ? `${r.answered} of ${r.attempts} attempts answered` : monitoringNote} />
-            <StatCard icon={<PhoneOff size={15} />} tone="violet" label="Drop rate" value={fmtPct(dropRate)} alert={dropRate !== null && dropRate > 5}
+              note={o.metrics.range_answered === null ? 'Call access needed' : `${o.metrics.range_answered} of ${o.metrics.range_calls} calls answered`} />
+            <StatCard icon={<PhoneOff size={15} />} tone="violet" label="Live drop rate" value={fmtPct(dropRate)} alert={dropRate !== null && dropRate > 5}
               delta={dropRate === null ? undefined : { text: dropRate > 5 ? 'Over 5%' : 'On target', dir: dropRate > 5 ? 'up' : 'none', good: dropRate <= 5 }}
               note={r && r.abandoned !== null ? `${r.abandoned} abandoned` : 'Not reported'} />
-            <StatCard icon={<Clock3 size={15} />} tone="blue" label="Avg talk time" value={o.metrics.average_talk_seconds === null ? '—' : clock(o.metrics.average_talk_seconds)}
-              note={`Answered calls today, ${o.metrics.calls_this_month?.toLocaleString() ?? '—'} this month`} />
+            <StatCard icon={<Clock3 size={15} />} tone="blue" label="Avg talk time" value={o.metrics.range_talk_seconds === null ? '—' : clock(o.metrics.range_talk_seconds)}
+              note={"Answered calls · " + rangeLabel} />
           </section>
 
           {live.isError && <ErrorState message={r ? "Live data could not be refreshed. Showing the last snapshot." : "Live data could not be loaded."} retry={() => void live.refetch()} />}

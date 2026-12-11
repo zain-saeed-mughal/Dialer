@@ -10,6 +10,6 @@ final class OverviewRequest extends ApiRequest
 {
     public function rules(): array
     {
-        return [];
+        return self::windowRules() + ['campaign' => ['sometimes', 'integer', 'min:1']];
     }
 }

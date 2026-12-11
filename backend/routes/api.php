@@ -47,6 +47,8 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         Route::post('warm-transfer/cancel', 'warmCancel')->name('softphone.warm.cancel');
         Route::post('queue-transfer', 'queueTransfer')->name('softphone.queue-transfer');
         Route::post('recording', 'recording')->name('softphone.recording');
+        Route::post('hold', 'hold')->name('softphone.hold');
+        Route::post('unhold', 'unhold')->name('softphone.unhold');
     });
     Route::controller(\App\Modules\Agents\SoftphoneLiveController::class)->group(function (): void {
         Route::get('organizations/{organization}/softphone/live', 'state')->whereNumber('organization')->name('softphone.live');
@@ -64,6 +66,8 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         ->whereNumber('organization')->name('configuration.references');
     Route::post('organizations/{organization}/telephony/preview', \App\Modules\RoutingPolicy\TelephonyPreviewController::class)
         ->whereNumber('organization')->name('telephony.preview');
+    Route::post('organizations/{organization}/telephony/media-resolution', \App\Modules\Workspace\MediaResolutionController::class)
+        ->whereNumber('organization')->name('telephony.media-resolution');
     Route::post('organizations/{organization}/carrier-assets/{record}/preview', \App\Modules\Carriers\TrunkPreviewController::class)
         ->whereNumber('organization')->whereNumber('record')->name('trunks.preview');
     foreach (['clip'=>'audio-library/{record}/clip','slots'=>'soundboards/{record}/slots'] as $name=>$path) {

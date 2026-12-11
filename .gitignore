@@ -46,3 +46,6 @@ pgpass.conf
 /backend/storage/framework/sessions/*
 !/backend/storage/framework/sessions/.gitignore
 *.log
+
+# Private environment backups
+**/.env.backup-*

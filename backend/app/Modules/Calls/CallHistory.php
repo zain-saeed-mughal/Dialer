@@ -39,6 +39,14 @@ final class CallHistory
                 ["organization_id" => $organization, "correlation_id" => $input["correlation_id"]],
                 ["last_event_at" => $input["observed_at"]],
             );
+            $campaignId = $input['campaign_id'] ?? null;
+            if ($campaignId !== null) {
+                if (!is_int($campaignId) || !DB::table('campaigns')->where('organization_id',$organization)->where('id',$campaignId)->exists()
+                    || ($call->campaign_id !== null && (int)$call->campaign_id !== $campaignId)) {
+                    throw new ProviderUnavailable();
+                }
+                if ($call->campaign_id === null) { $call->campaign_id=$campaignId; $call->save(); $partiesChanged=true; }
+            }
             $direction = $input["direction"] ?? "unknown";
             $queue = $input["queue_code"] ?? null;
             if (

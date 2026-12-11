@@ -9,6 +9,7 @@ use App\Modules\Foundation\Http\ApiResponse;
 use App\Modules\Organizations\DirectoryAccess;
 use App\Modules\Provider\CallProvider;
 use App\Modules\Provider\MockCallProvider;
+use App\Modules\Workspace\MediaConfiguration;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -82,6 +83,43 @@ final class SoftphoneControlController
         $outcome = $this->perform($organization, 'queue-transfer', $customer, ['queue' => $queue]);
 
         return $this->answer($request, $organization, 'queue-transfer', ['queue' => $queue], $outcome, ['queue' => $queue]);
+    }
+
+    public function hold(SoftphoneControlRequest $request, int $organization): JsonResponse
+    {
+        [$line, $call, $customer] = $this->mine($request, $organization);
+        abort_if($call === null, 409, 'You have no active call.');
+        $resolution = MediaConfiguration::resolve($organization, 'hold', null);
+        $outcome = $this->perform($organization, 'hold', $customer, [
+            'channel' => (string) $call->agent_channel,
+            'resolution' => $resolution,
+        ]);
+        if ($outcome['dispatched']) Cache::put($this->holdKey($organization, (int) $call->id), $resolution, 7200);
+        return $this->answer($request, $organization, 'hold', [], $outcome, [
+            'held' => $outcome['dispatched'],
+            'resolution' => $resolution,
+        ]);
+    }
+
+    public function unhold(SoftphoneControlRequest $request, int $organization): JsonResponse
+    {
+        [$line, $call, $customer] = $this->mine($request, $organization);
+        abort_if($call === null, 409, 'You have no active call.');
+        $resolution = MediaConfiguration::resolve($organization, 'unhold', null);
+        $outcome = $this->perform($organization, 'unhold', $customer, [
+            'channel' => (string) $call->agent_channel,
+            'resolution' => $resolution,
+        ]);
+        Cache::forget($this->holdKey($organization, (int) $call->id));
+        return $this->answer($request, $organization, 'unhold', [], $outcome, [
+            'held' => false,
+            'resolution' => $resolution,
+        ]);
+    }
+
+    private function holdKey(int $organization, int $callId): string
+    {
+        return 'dialer:hold:' . $organization . ':' . $callId;
     }
 
     public function recording(SoftphoneControlRequest $request, int $organization): JsonResponse

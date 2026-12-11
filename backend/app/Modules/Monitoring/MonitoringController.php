@@ -23,7 +23,8 @@ final class MonitoringController
     {
         $this->authorize($request, $organization);
         return ApiResponse::success($request, $report->read($organization, $request->validated('source', 'auto'),
-            $request->user()->hasPermission('campaigns.read', $organization)));
+            $request->user()->hasPermission('campaigns.read', $organization),
+            \App\Modules\Workspace\DashboardFilters::campaign($request, $organization)));
     }
 
     public function subscribe(Request $request, int $organization, MonitoringStream $stream): JsonResponse

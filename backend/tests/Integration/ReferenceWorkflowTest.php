@@ -201,9 +201,16 @@ final class ReferenceWorkflowTest extends WorkspaceTestCase
         $this->getJson('/api/v1/organizations/'.$org->id.'/overview')->assertOk()
             ->assertJsonPath('data.metrics.inbound_observations',2)->assertJsonPath('data.metrics.outbound_simulations',0)
             ->assertJsonPath('data.metrics.published_campaigns',0)
+            ->assertJsonPath('data.metrics.inbound_today',2)->assertJsonPath('data.metrics.outbound_today',0)
             ->assertJsonPath('data.metrics.calls_today',2)->assertJsonPath('data.metrics.calls_this_month',2)
             ->assertJsonPath('data.metrics.average_talk_seconds',180)->assertJsonCount(2,'data.recent_calls')
             ->assertJsonPath('data.recent_calls.0.direction','inbound')->assertJsonPath('data.recent_calls.0.talk_seconds',null);
+        foreach (['2026-12-03T10:00Z', '2026-12-02T10:00Z', '2026-12-04T10:00Z'] as $i => $started) {
+            DB::table('call_records')->insert(['organization_id'=>$org->id,'correlation_id'=>'outbound-'.$i,'state'=>'completed','leg_count'=>1,'direction'=>'outbound','started_at'=>$started,'last_event_at'=>$started]);
+        }
+        $this->getJson('/api/v1/organizations/'.$org->id.'/overview')->assertOk()
+            ->assertJsonPath('data.metrics.inbound_today',2)->assertJsonPath('data.metrics.outbound_today',1)
+            ->assertJsonPath('data.metrics.calls_today',3);
         $this->travelBack();
     }
 }

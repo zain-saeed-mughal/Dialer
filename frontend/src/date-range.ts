@@ -1,4 +1,4 @@
-export type DatePreset = 'today' | 'yesterday' | 'this-week' | 'last-week' | '7d' | '14d' | '1m' | 'all' | 'custom'
+export type DatePreset = 'today' | 'yesterday' | 'this-week' | 'last-week' | 'this-month' | '7d' | '14d' | '1m' | 'all' | 'custom'
 /** Custom days are local calendar days written as YYYY-MM-DD. */
 export type DateChoice = { preset: DatePreset; from: string; to: string }
 export type DateBounds = { from?: Date; until?: Date }
@@ -11,6 +11,7 @@ export const presetNames: Record<DatePreset, string> = {
   yesterday: 'Yesterday',
   'this-week': 'This week',
   'last-week': 'Last week',
+  'this-month': 'This month',
   '7d': 'Last 7 days',
   '14d': 'Last 14 days',
   '1m': 'Last month',
@@ -35,12 +36,13 @@ export function presetDays(preset: CalendarPreset, today: string): { from: strin
     const monday = -((weekday + 6) % 7) - (preset === 'last-week' ? 7 : 0)
     return { from: shift(monday), to: shift(monday + 6) }
   }
+  if (preset === 'this-month') return { from: today.slice(0, 8) + '01', to: today }
   if (preset === '7d') return { from: shift(-6), to: today }
   if (preset === '14d') return { from: shift(-13), to: today }
-  // One month back, clamped to the end of a shorter month, so the range never exceeds 31 days.
-  const lastOfPrevious = new Date(Date.UTC(year, month - 1, 0)).getUTCDate()
-  const start = new Date(Date.UTC(year, month - 2, Math.min(day, lastOfPrevious) + 1))
-  return { from: start.toISOString().slice(0, 10), to: today }
+  // The complete previous calendar month, including its final day.
+  const end = new Date(Date.UTC(year, month - 1, 0))
+  const start = new Date(Date.UTC(year, month - 2, 1))
+  return { from: start.toISOString().slice(0, 10), to: end.toISOString().slice(0, 10) }
 }
 
 const localStart = (text: string, addDays = 0) => {

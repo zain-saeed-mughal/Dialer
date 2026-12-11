@@ -18,7 +18,11 @@ final class LocalMediaController
         $board = $request->routeIs('media.slots.*');
         $records = ConfigurationRecord::where('organization_id',$organization)->where('kind',$board?'soundboards':'audio-library');
         $clips = DB::table('local_audio_clips as c')->join('configuration_records as r','r.id','=','c.record_id')
-            ->where('r.organization_id',$organization)->where('r.kind','audio-library')->whereNull('r.deleted_at');
+            ->where('r.organization_id',$organization)->where('r.kind','audio-library')->whereNull('r.deleted_at')
+            ->where(function ($query) {
+                $query->whereRaw("r.fields->>'purpose' is null")
+                    ->orWhereRaw("r.fields->>'purpose' in ('General','Announcement','Soundboard','Music on Hold','Hold music')");
+            });
         $layouts = ConfigurationRecord::where('organization_id', $organization)
             ->where('kind', 'soundboard-layout')->where('name', (string) $record);
         if ($request->isMethodSafe()) {

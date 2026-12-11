@@ -23,9 +23,9 @@ final class MonitoringReport
         private readonly ProviderRead $provider,
     ) {}
 
-    public function read(int $organization, string $source, bool $canReadCampaigns): array
+    public function read(int $organization, string $source, bool $canReadCampaigns, ?int $campaign = null): array
     {
-        if (in_array($source, ['service-desk', 'after-hours'], true)) {
+        if ($campaign === null && in_array($source, ['service-desk', 'after-hours'], true)) {
             return $this->sample($source);
         }
 
@@ -33,6 +33,7 @@ final class MonitoringReport
         $since = $now->copy()->subHours(2);
         $fresh = $now->copy()->subMinutes(2);
         $calls = DB::table('call_records as c')->where('c.organization_id', $organization)
+            ->when($campaign, fn($q) => $q->where('c.campaign_id',$campaign))
             ->whereBetween('c.started_at', [$since, $now])
             ->orderByDesc('c.started_at')->orderByDesc('c.id')->limit(self::LIMIT + 1)
             ->select('c.id', 'c.direction', 'c.state', 'c.queue_code', 'c.started_at', 'c.ended_at', 'c.last_event_at', 'c.customer_number', 'c.hangup_party')
@@ -41,7 +42,7 @@ final class MonitoringReport
             ->whereNull('deleted_at')->orderByRaw('observed_at DESC NULLS LAST')->orderBy('id')
             ->limit(self::LIMIT + 1)->get(['id', 'name', 'state', 'observed_at']);
 
-        if ($source === 'auto' && $calls->isEmpty()
+        if ($campaign === null && $source === 'auto' && $calls->isEmpty()
             && !$agents->contains(fn ($agent): bool => $agent->observed_at && Carbon::parse($agent->observed_at)->between($since, $now))
             && app()->environment('local', 'testing') && config('dialer.provider') === 'mock') {
             return $this->sample('service-desk');

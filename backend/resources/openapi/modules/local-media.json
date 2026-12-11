@@ -505,6 +505,23 @@
           }
         }
       }
+    },
+    "/api/v1/organizations/{organization}/telephony/media-resolution": {
+      "parameters": [
+        {"name":"organization","in":"path","required":true,"schema":{"type":"integer","minimum":1}}
+      ],
+      "post": {
+        "operationId":"resolveTelephonyMedia",
+        "summary":"Resolve script, recording, and sound for a call event",
+        "tags":["Telephony"],
+        "requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["event"],"additionalProperties":false,"properties":{"event":{"type":"string","maxLength":64},"campaign_id":{"type":"integer","minimum":1}}}}}},
+        "responses":{
+          "200":{"description":"Success","headers":{"X-Request-ID":{"$ref":"#/components/headers/RequestId"}},"content":{"application/json":{"schema":{"type":"object","required":["data","meta"],"properties":{"data":{"type":"object","required":["event","campaign_id","script","recording","sound","warnings","playback"],"properties":{"event":{"type":"string"},"campaign_id":{"type":["integer","null"]},"script":{"type":["object","null"]},"recording":{"type":["object","null"]},"sound":{"type":["object","null"]},"warnings":{"type":"array","items":{"type":"string"}},"playback":{"type":"string","enum":["authorized_local_preview","safe_no_playback"]}},"additionalProperties":false},"meta":{"$ref":"#/components/schemas/Meta"}}}}}},
+          "401":{"$ref":"#/components/responses/WorkspaceError401"},
+          "403":{"$ref":"#/components/responses/WorkspaceError403"},
+          "422":{"$ref":"#/components/responses/WorkspaceError422"}
+        }
+      }
     }
   }
 }

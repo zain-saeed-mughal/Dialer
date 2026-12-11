@@ -266,6 +266,16 @@
               ],
               "default": "auto"
             }
+          },
+          {
+            "name": "campaign",
+            "in": "query",
+            "required": false,
+            "description": "Only calls linked to this organization-owned campaign. Agent roster remains workspace-wide.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
           }
         ],
         "responses": {

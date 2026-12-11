@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus, ShieldCheck, X } from 'lucide-react'
-import { Button, DirtyFormGuard, ErrorState, Field, PageHeader, Skeleton, Status } from '../../ui'
+import { Plus, ShieldCheck, X, Globe, Monitor, LockKeyhole, Info, Check, Save, Network } from 'lucide-react'
+import { Button, DirtyFormGuard, ErrorState, Field, PageHeader, Skeleton, Modal } from '../../ui'
 import { ApiError, apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
+import './security.css'
 import type { WorkspacePage } from '../../workspace-types'
 
 interface Policy { enabled: boolean; addresses: string[]; revision: number; current_ip: string }
@@ -24,6 +25,7 @@ function PolicyEditor({ saved, reload }: { saved: Policy; reload: () => void }) 
   const [enabled, setEnabled] = useState(saved.enabled)
   const [input, setInput] = useState('')
   const [problem, setProblem] = useState('')
+  const [removing, setRemoving] = useState<string | null>(null)
   const dirty = enabled !== saved.enabled || JSON.stringify(addresses) !== JSON.stringify(saved.addresses)
   const missingSelf = enabled && !addresses.includes(saved.current_ip)
   const save = useMutation({
@@ -50,41 +52,77 @@ function PolicyEditor({ saved, reload }: { saved: Policy; reload: () => void }) 
     save.reset()
   }
 
-  return <div className="page-stack">
+  return <div className="page-stack security-page">
     <DirtyFormGuard dirty={dirty || !!input} />
-    <PageHeader title="Security" description="Control which IP addresses can access this site.">
+    {removing !== null && <Modal title="Remove IP address?" onClose={() => setRemoving(null)}>
+      <div className="space-y-4">
+        <p>Remove <strong className="font-mono break-all">{removing}</strong> from your allowed addresses?</p>
+        <p className="text-sm">This change takes effect after you click Save changes. If restrictions are enabled, this address will no longer have access.</p>
+        <div className="flex justify-end gap-2">
+          <Button autoFocus onClick={() => setRemoving(null)}>Cancel</Button>
+          <Button variant="danger" disabled={save.isPending} onClick={() => {
+            setAddresses(current => current.filter(ip => ip !== removing))
+            setProblem('')
+            save.reset()
+            setRemoving(null)
+          }}>Remove IP</Button>
+        </div>
+      </div>
+    </Modal>}
+    <PageHeader title="Security" description="Manage trusted networks and control access to your workspace.">
+      <span className="security-save-state" role="status">{dirty ? 'Unsaved changes' : 'All changes saved'}</span>
       <Button variant="primary" disabled={!dirty || !!input.trim() || missingSelf || save.isPending}
-        onClick={() => save.mutate()}>{save.isPending ? 'Saving…' : 'Save changes'}</Button>
+        onClick={() => save.mutate()}><Save size={16}/>{save.isPending ? 'Saving…' : 'Save changes'}</Button>
     </PageHeader>
-    <section className="panel space-y-4 p-4" aria-labelledby="policy-title">
-      <div className="flex flex-wrap items-center gap-3"><h2 id="policy-title">IP allowlist</h2>
-        <Status tone={saved.enabled ? 'good' : 'neutral'}>{saved.enabled ? 'Enforced' : 'Off'}</Status></div>
-      <label className="flex items-center gap-2"><input type="checkbox" checked={enabled} disabled={save.isPending}
-        onChange={e => { setEnabled(e.target.checked); save.reset() }} />Restrict access to listed IPs</label>
-      <p className="text-sm">This applies to all workspaces, users and API clients. Include the public IPs used by your integrations.</p>
-      <div className="flex flex-wrap items-center gap-3"><span>Your current IP <strong className="font-mono">{saved.current_ip}</strong></span>
-        <Button disabled={save.isPending || addresses.includes(saved.current_ip)} onClick={() => add(saved.current_ip)}>Allow my IP</Button></div>
-      {missingSelf && <p role="status">Add your current IP before saving this restriction.</p>}
-    </section>
-    <section className="panel space-y-3 p-4" aria-labelledby="addresses-title">
-      <h2 id="addresses-title">Allowed addresses <span className="text-sm">({addresses.length})</span></h2>
-      <form className="flex flex-wrap items-end gap-2" onSubmit={e => { e.preventDefault(); add(input) }}>
-        <Field label="IPv4 or IPv6 address"><input value={input} maxLength={45} spellCheck={false}
-          autoComplete="off" placeholder="203.0.113.10" disabled={save.isPending}
-          onChange={e => { setInput(e.target.value); setProblem('') }} /></Field>
-        <Button type="submit" disabled={!input.trim() || save.isPending}><Plus size={15}/>Add IP</Button>
-      </form>
-      {problem && <p role="alert">{problem}</p>}
-      {addresses.length ? <ul className="divide-y divide-current/10">{addresses.map(address =>
-        <li key={address} className="flex items-center justify-between gap-3 py-1">
-          <span className="break-all font-mono">{address}</span>
-          <Button variant="quiet" aria-label={'Remove '+address} disabled={save.isPending}
-            onClick={() => { setAddresses(addresses.filter(ip => ip !== address)); setProblem(''); save.reset() }}><X size={14}/>Remove</Button>
-        </li>)}</ul> : <p>No addresses added. Add your office or VPN address to get started.</p>}
+    <div className="security-layout">
+      <div className="security-main">
+        <section className="panel security-card" aria-labelledby="addresses-title">
+          <div className="security-card-heading"><span className="security-icon"><Network size={20}/></span>
+            <div><h2 id="addresses-title">Allowed addresses <span className="security-count">{addresses.length}</span></h2><p>Your trusted office, VPN and integration addresses.</p></div>
+            <span className="security-capacity">{addresses.length} / 128</span>
+          </div>
+          <label className="security-inline-policy">
+            <span>Restrict access to listed IPs</span>
+            <input className="security-switch" type="checkbox" role="switch" checked={enabled} disabled={save.isPending}
+              onChange={e => { setEnabled(e.target.checked); save.reset() }} />
+          </label>
+          {missingSelf && <div className="security-warning" role="status"><Info size={18}/><span>Add your current IP before saving to keep access to your account.</span></div>}
+          <form className="security-add-form" onSubmit={e => { e.preventDefault(); add(input) }}>
+            <Field label="IPv4 or IPv6 address"><input aria-label="IPv4 or IPv6 address" aria-invalid={!!problem} aria-describedby="ip-input-help" value={input} maxLength={45} spellCheck={false}
+              autoComplete="off" placeholder="e.g. 203.0.113.10" disabled={save.isPending}
+              onChange={e => { setInput(e.target.value); setProblem('') }} /></Field>
+            <Button type="submit" variant="primary" disabled={!input.trim() || save.isPending}><Plus size={16}/>Add IP</Button>
+          </form>
+          <p id="ip-input-help" className="security-input-help">Enter a single address without a port or subnet mask.</p>
+          {problem && <p className="security-validation" role="alert">{problem}</p>}
+          {addresses.length ? <ul className="security-addresses">{addresses.map(address =>
+            <li key={address}>
+              <span className="security-address-icon"><Globe size={18}/></span>
+              <div className="security-address-detail"><code>{address}</code><small>{address.includes(':') ? 'IPv6 address' : 'IPv4 address'}{address === saved.current_ip ? ' · Your current IP' : ''}</small></div>
+              <Button variant="quiet" aria-label={'Remove '+address} disabled={save.isPending}
+                onClick={() => setRemoving(address)}><X size={15}/><span>Remove</span></Button>
+            </li>)}</ul> : <div className="security-empty"><span className="security-empty-icon"><Globe size={27}/></span><h3>No trusted addresses yet</h3><p>Add your current IP or an office / VPN address<br/>to start building your allowlist.</p></div>}
       {save.isError && (save.error instanceof ApiError && save.error.status === 409
         ? <ErrorState message="Another administrator updated the policy. Reload the saved list before editing again." retry={reload} />
         : <ErrorState message={save.error instanceof ApiError ? save.error.fields.addresses ?? save.error.message : save.error.message} />)}
-    </section>
+        </section>
+        <div className="security-footer"><LockKeyhole size={14}/><span>Changes take effect after you save. Existing sessions follow the updated policy on their next request.</span></div>
+      </div>
+      <aside className="security-aside" aria-label="Connection details and guidance">
+        <section className="panel security-card security-connection">
+          <span className="security-icon"><Monitor size={21}/></span>
+          <h2>Your connection</h2><p>Current IP address</p><code className="security-current-ip">{saved.current_ip}</code>
+          <span className="security-connection-state">{addresses.includes(saved.current_ip) ? <><Check size={14}/>Included in your list</> : 'Not in your allowlist'}</span>
+          <Button disabled={save.isPending || addresses.includes(saved.current_ip)} onClick={() => add(saved.current_ip)}>
+            {addresses.includes(saved.current_ip) ? <Check size={16}/> : <Plus size={16}/>}{addresses.includes(saved.current_ip) ? 'IP added' : 'Allow my IP'}
+          </Button>
+          <small>Keep this address on the list before enabling restrictions.</small>
+        </section>
+        <section className="panel security-card security-guide"><h2><ShieldCheck size={18}/>Before you enable</h2>
+          <ol><li><span>1</span><p>Add your current IP to keep your own access.</p></li><li><span>2</span><p>Include public IPs for your office, VPN and API integrations.</p></li><li><span>3</span><p>Turn on restrictions and save your changes.</p></li></ol>
+        </section>
+      </aside>
+    </div>
   </div>
 }
 

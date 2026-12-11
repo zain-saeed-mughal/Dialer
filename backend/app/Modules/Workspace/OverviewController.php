@@ -20,23 +20,36 @@ final class OverviewController
         $zone = DB::table('organization_settings_versions')->where('organization_id', $organization)
             ->orderByDesc('version')->value('timezone') ?? 'UTC';
         $localNow = $now->setTimezone($zone);
+        $campaign = DashboardFilters::campaign($request, $organization);
+        $from = $request->filled('from') ? CarbonImmutable::parse($request->input('from'))->utc() : $localNow->startOfDay()->utc();
+        $to = $request->filled('to') ? CarbonImmutable::parse($request->input('to'))->utc() : $localNow->addDay()->startOfDay()->utc();
         $agents = DB::table('agent_registrations')->where('organization_id', $organization)->whereNull('deleted_at');
-        $calls = DB::table('call_records')->where('organization_id', $organization);
+        $calls = DB::table('call_records')->where('organization_id', $organization)->when($campaign, fn($q) => $q->where('campaign_id', $campaign));
+        $rangeCalls = $rangeInbound = $rangeOutbound = $rangeTalk = $rangeAnswered = null;
         $campaigns = DB::table('campaigns')->where('organization_id', $organization)->whereNull('archived_at');
         $suppressions = \App\Modules\Compliance\ContactEligibility::activeSuppressions($organization);
         $activity = DB::table('identity_audit_events')->where('scope', 'organization:'.$organization)
             ->orderByDesc('created_at')->orderByDesc('id')->limit(8);
-        $history = $recentCalls = $callsToday = $callsThisMonth = $averageTalk = null;
+        $history = $recentCalls = $callsToday = $callsThisMonth = $averageTalk = $inboundToday = $outboundToday = null;
         if ($actor->hasPermission('calls.read')) {
             $observed = (clone $calls)->whereIn('direction', ['inbound','outbound'])->where('started_at', '<=', $now);
             $today = (clone $observed)->where('started_at', '>=', $localNow->startOfDay()->utc());
             $callsToday = $today->count();
+            $inboundToday = (clone $today)->where('direction', 'inbound')->count();
+            $outboundToday = (clone $today)->where('direction', 'outbound')->count();
             $callsThisMonth = (clone $observed)->where('started_at', '>=', $localNow->startOfMonth()->utc())->count();
             // Only single-leg fixtures identify an unambiguous answered conversation.
             $talk = DB::table('call_legs')->whereColumn('call_id', 'call_records.id')
                 ->whereColumn('ended_at', '>=', 'answered_at')->where('ended_at', '<=', $now)
                 ->where('call_records.leg_count', 1)
                 ->selectRaw('round(extract(epoch from (ended_at - answered_at)))::integer');
+            $period = (clone $observed)->where('started_at', '>=', $from)->where('started_at', '<', $to);
+            $rangeCalls = (clone $period)->count();
+            $rangeInbound = (clone $period)->where('direction','inbound')->count();
+            $rangeOutbound = (clone $period)->where('direction','outbound')->count();
+            $rangeAnswered = (clone $period)->whereExists(fn($q) => $q->selectRaw('1')->from('call_legs')->whereColumn('call_id','call_records.id')->whereNotNull('answered_at')->where('answered_at','<=',$now))->count();
+            $rangeSeconds = DB::query()->fromSub((clone $period)->selectSub($talk,'seconds'),'answered')->avg('seconds');
+            $rangeTalk = $rangeSeconds === null ? null : (int)round((float)$rangeSeconds);
             $seconds = DB::query()->fromSub($today->selectSub($talk, 'seconds'), 'answered')->avg('seconds');
             $averageTalk = $seconds === null ? null : (int) round((float) $seconds);
             $recentCalls = $observed->select('id', 'started_at', 'direction', 'state', 'leg_count')
@@ -97,7 +110,14 @@ final class OverviewController
                 'sip_trunks' => $assetCounts === null ? null : (int) $assetCounts->get('carrier', 0),
                 'numbers' => $actor->hasPermission('inbound.read') ? DB::table('inbound_destinations')->where('organization_id', $organization)->where('kind', 'did')->count() : null,
                 'dial_patterns' => $actor->hasPermission('routing.read') ? DB::table('configuration_records')->where('organization_id', $organization)->where('kind', 'dial-patterns')->whereNull('deleted_at')->count() : null,
+                'range_calls' => $rangeCalls,
+                'range_inbound' => $rangeInbound,
+                'range_outbound' => $rangeOutbound,
+                'range_answered' => $rangeAnswered,
+                'range_talk_seconds' => $rangeTalk,
                 'calls_today' => $callsToday,
+                'inbound_today' => $inboundToday,
+                'outbound_today' => $outboundToday,
                 'calls_this_month' => $callsThisMonth,
                 'average_talk_seconds' => $averageTalk,
                 'agents' => $actor->hasPermission('agents.read') ? (clone $agents)->count() : null,
